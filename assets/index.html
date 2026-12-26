@@ -1,0 +1,95 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kiss</title><style>
+html,body{margin:0;height:100%;background:#3b0a2a;color:#ffe3ec;font:18px system-ui;overflow:hidden}
+body{display:flex;flex-direction:column}
+header,footer{padding:16px;text-align:center}
+#pad{flex:1;position:relative;touch-action:none;user-select:none;margin:0 12px;border-radius:48% 48% 40% 40%;background:#5a1140;overflow:hidden}
+#pad.met{background:#d6336c}
+.dot,.pop{position:absolute;transform:translate(-50%,-50%);pointer-events:none}
+.dot{width:90px;height:90px;border-radius:50%;background:#ff8fab99;display:none}
+#me{background:#ffffff44}
+.pop{font-size:80px;animation:pop 1.4s forwards}
+@keyframes pop{to{opacity:0;scale:2}}
+button,input{font:inherit;padding:14px 24px;border:0;border-radius:30px;background:#ffe3ec;color:#3b0a2a}
+#join{position:fixed;inset:0;background:#3b0a2a;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;z-index:2}
+</style>
+<div id="join"><input id="code" type="password" placeholder="Our secret code"><button id="go">Join</button><div id="err"></div></div>
+<header id="status"></header>
+<div id="pad"><div class="dot" id="me"></div><div class="dot" id="them"></div></div>
+<footer><button id="beat">💓 Tap your heartbeat</button><p id="count"></p></footer>
+<script src="peerjs.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const store = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch {} };
+const id = store('id') || Math.random().toString(36).slice(2);
+store('id', id);
+$('code').value = store('code') || '';
+let mine, theirs, start, buzz;
+const send = m => conn?.open && conn.send(m);
+const vibe = p => navigator.vibrate?.(p);
+
+let peer, conn, seen = 0, total = +store('kisses') || 0;
+const count = () => $('count').textContent = total + ' kisses shared';
+function connect(role = 'a') {
+  clearInterval(connect.t); peer?.destroy(); conn = null; theirs = null; draw();
+  $('status').textContent = 'Looking for your love…';
+  const room = 'lovekiss-' + $('code').value.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const me = peer = new Peer(room + '-' + role);
+  const again = (r = 'a') => { if (me === peer) { peer = null; me.destroy(); setTimeout(() => connect(r), 1500 + Math.random() * 1500); } };
+  me.on('open', () => { if (role === 'b') use(me.connect(room + '-a', { reliable: true }), again); });
+  me.on('connection', c => use(c, again));
+  me.on('error', e => again(e.type === 'unavailable-id' ? 'b' : 'a'));
+  me.on('disconnected', () => { if (me === peer && !conn?.open) again(); });
+  if (role === 'b') connect.t = setTimeout(() => { if (!conn?.open) again(); }, 10000);
+}
+function use(c, again) {
+  c.on('open', () => {
+    conn = c; seen = Date.now(); $('status').textContent = 'Your love is here 💞';
+    clearInterval(connect.t);
+    connect.t = setInterval(() => { send({ type: 'ping', total }); if (Date.now() - seen > 10000) again(); }, 3000);
+  });
+  c.on('data', m => {
+    seen = Date.now();
+    if (m.type === 'ping' && m.total > total) { total = m.total; store('kisses', total); count(); }
+    if (m.type === 'touch') { theirs = m.p; draw(); }
+    if (m.type === 'kiss') { added(); pop(m.p, '💋'); vibe(Math.min(Math.max(m.ms, 150), 3000)); }
+    if (m.type === 'beat') { pop({ x: .5, y: .5 }, '💓'); vibe([60, 80, 90]); }
+  });
+  c.on('close', () => again());
+}
+function added() { store('kisses', ++total); count(); }
+function place(el, p) {
+  el.style.display = p ? 'block' : 'none';
+  if (p) { el.style.left = p.x * 100 + '%'; el.style.top = p.y * 100 + '%'; }
+}
+function draw() {
+  place($('me'), mine); place($('them'), theirs);
+  const met = mine && theirs && Math.hypot(mine.x - theirs.x, mine.y - theirs.y) < .18;
+  $('pad').classList.toggle('met', !!met);
+  if (met && !buzz) { vibe(250); buzz = setInterval(() => vibe(250), 200); }
+  if (!met && buzz) { clearInterval(buzz); buzz = null; vibe(0); }
+}
+function pop(p, icon) {
+  const d = document.createElement('div');
+  d.className = 'pop'; d.textContent = icon;
+  d.style.left = p.x * 100 + '%'; d.style.top = p.y * 100 + '%';
+  $('pad').append(d); setTimeout(() => d.remove(), 1400);
+}
+const pos = e => { const r = $('pad').getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
+let finger = null;
+function move(e) { if (e.pointerId !== finger) return; mine = pos(e); send({ type: 'touch', p: mine }); draw(); }
+function end(e) {
+  if (e.pointerId !== finger) return;
+  if (e.type === 'pointerup') { if (conn?.open) { send({ type: 'kiss', p: pos(e), ms: Date.now() - start }); added(); } pop(pos(e), '💋'); }
+  finger = mine = null; send({ type: 'touch', p: null }); draw();
+}
+$('pad').onpointerdown = e => { if (finger !== null) return; finger = e.pointerId; start = Date.now(); $('pad').setPointerCapture(finger); move(e); };
+$('pad').onpointermove = move;
+$('pad').onpointerup = $('pad').onpointercancel = end;
+$('beat').onclick = () => { vibe(60); send({ type: 'beat' }); };
+$('go').onclick = () => { if ($('code').value.replace(/[^a-z0-9]/gi, '').length < 10) return $('err').textContent = 'Use at least 10 letters or numbers.'; store('code', $('code').value); $('join').style.display = 'none'; vibe(30); count(); connect(); };
+document.onvisibilitychange = () => {
+  if (document.hidden) { send({ type: 'touch', p: null }); finger = mine = null; draw(); }
+};
+</script>
