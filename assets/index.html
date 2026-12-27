@@ -29,6 +29,9 @@ nav button.on{background:#d6336c}nav button.new{background:#ff8fab;color:#3b0a2a
 #album{display:flex;gap:8px;overflow-x:auto;flex:none}#album img{height:90px;border-radius:12px}
 #viewer{position:fixed;inset:0;background:#000e;z-index:3;display:flex;align-items:center;justify-content:center}
 #viewer[hidden]{display:none}#big{max-width:100%;max-height:100%}
+#doom{justify-content:space-between;background:#000}#screen{width:100%;image-rendering:pixelated}
+#pads{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px;touch-action:none;user-select:none}#pads button{padding:18px 0;touch-action:none}#fire{grid-column:span 3;background:#d6336c;color:#fff}
+header[hidden]{display:none}
 </style>
 <div id="join"><h1>Maggie &amp; Joel</h1><input id="code" type="password" placeholder="Our secret code"><button id="go">Kiss me 💋</button><div id="err"></div></div>
 <header><div id="names">Maggie &amp; Joel</div><div id="status"></div></header>
@@ -38,7 +41,8 @@ nav button.on{background:#d6336c}nav button.new{background:#ff8fab;color:#3b0a2a
 <section id="draw" hidden><canvas id="canvas"></canvas><button id="wipe">Clear for both</button></section>
 <section id="us" hidden><label class="send">📷 Send a photo<input type="file" id="file" accept="image/*" hidden></label><div id="note"></div><div id="album"></div><div id="days"></div><label>Together since <input type="date" id="since"></label><div id="left"></div><label>Next time <input type="date" id="next"></label></section>
 <div id="viewer" hidden><img id="big"></div>
-<nav><button data-t="kiss" class="on">💋 Kiss</button><button data-t="buzz">📳 Buzz</button><button data-t="draw">✏️ Draw</button><button data-t="us">💞 Us</button></nav>
+<section id="doom" hidden><canvas id="screen" width="640" height="400"></canvas><div id="pads"><button data-k="ESCAPE">Menu</button><button data-k="UPARROW">▲</button><button data-k="ENTER">OK</button><button data-k="LEFTARROW">◀</button><button data-k="DOWNARROW">▼</button><button data-k="RIGHTARROW">▶</button><button data-k="STRAFE_L">⇠</button><button data-k="USE">Open</button><button data-k="STRAFE_R">⇢</button><button data-k="FIRE" id="fire">🔥 Fire</button></div></section>
+<nav><button data-t="kiss" class="on">💋 Kiss</button><button data-t="buzz">📳 Buzz</button><button data-t="draw">✏️ Draw</button><button data-t="us">💞 Us</button><button data-t="doom">👹 Doom</button></nav>
 <script src="peerjs.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -143,6 +147,8 @@ function show(name) {
   if (name !== 'kiss' && finger !== null) { finger = mine = null; send({ type: 'touch', p: null }); draw(); }
   if (name === 'draw') repaint();
   if (name === 'us') showDates();
+  window.doomTab?.(name === 'doom');
+  document.querySelector('header').hidden = name === 'doom';
 }
 const ping = name => { if ($(name).hidden) tab(name).classList.add('new'); };
 function extra(m) {
@@ -186,3 +192,4 @@ $('file').onchange = () => {
 };
 gallery();
 </script>
+<script src="doom.js"></script>
