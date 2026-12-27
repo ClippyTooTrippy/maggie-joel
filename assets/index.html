@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kiss</title><style>
+<title>Maggie &amp; Joel</title><style>
 html,body{margin:0;height:100%;background:#3b0a2a;color:#ffe3ec;font:18px system-ui;overflow:hidden}
 body{display:flex;flex-direction:column}
 header,footer{padding:16px;text-align:center}
@@ -13,9 +13,12 @@ header,footer{padding:16px;text-align:center}
 @keyframes pop{to{opacity:0;scale:2}}
 button,input{font:inherit;padding:14px 24px;border:0;border-radius:30px;background:#ffe3ec;color:#3b0a2a}
 #join{position:fixed;inset:0;background:#3b0a2a;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;z-index:2}
+#join{background:linear-gradient(#3b0a2a00 45%,#3b0a2aee 80%),url(us.jpg) center/cover;justify-content:flex-end;padding-bottom:40px}
+h1{margin:0;font:italic 44px serif;text-shadow:0 2px 10px #000}
+#names{font:italic 26px serif;margin-bottom:4px}
 </style>
-<div id="join"><input id="code" type="password" placeholder="Our secret code"><button id="go">Join</button><div id="err"></div></div>
-<header id="status"></header>
+<div id="join"><h1>Maggie &amp; Joel</h1><input id="code" type="password" placeholder="Our secret code"><button id="go">Kiss me 💋</button><div id="err"></div></div>
+<header><div id="names">Maggie &amp; Joel</div><div id="status"></div></header>
 <div id="pad"><div class="dot" id="me"></div><div class="dot" id="them"></div></div>
 <footer><button id="beat">💓 Tap your heartbeat</button><p id="count"></p></footer>
 <script src="peerjs.min.js"></script>
@@ -30,10 +33,10 @@ const send = m => conn?.open && conn.send(m);
 const vibe = p => navigator.vibrate?.(p);
 
 let peer, conn, seen = 0, total = +store('kisses') || 0;
-const count = () => $('count').textContent = total + ' kisses shared';
+const count = () => $('count').textContent = total + ' kisses between Maggie and Joel';
 function connect(role = 'a') {
   clearInterval(connect.t); peer?.destroy(); conn = null; theirs = null; draw();
-  $('status').textContent = 'Looking for your love…';
+  $('status').textContent = 'Finding your other half…';
   const room = 'lovekiss-' + $('code').value.toLowerCase().replace(/[^a-z0-9]/g, '');
   const me = peer = new Peer(room + '-' + role);
   const again = (r = 'a') => { if (me === peer) { peer = null; me.destroy(); setTimeout(() => connect(r), 1500 + Math.random() * 1500); } };
@@ -45,7 +48,7 @@ function connect(role = 'a') {
 }
 function use(c, again) {
   c.on('open', () => {
-    conn = c; seen = Date.now(); $('status').textContent = 'Your love is here 💞';
+    conn = c; seen = Date.now(); $('status').textContent = 'Maggie and Joel are together 💞';
     clearInterval(connect.t);
     connect.t = setInterval(() => { send({ type: 'ping', total }); if (Date.now() - seen > 10000) again(); }, 3000);
   });
