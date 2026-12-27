@@ -25,6 +25,10 @@ nav button.on{background:#d6336c}nav button.new{background:#ff8fab;color:#3b0a2a
 #draw button{margin:10px auto}
 #us{justify-content:flex-end;gap:10px;padding:16px;background:linear-gradient(#3b0a2a00 35%,#3b0a2aee 75%),url(us.jpg) center/cover}
 #us input{padding:8px 14px}
+.send{background:#d6336c;border-radius:30px;padding:12px;margin:0 auto}
+#album{display:flex;gap:8px;overflow-x:auto;flex:none}#album img{height:90px;border-radius:12px}
+#viewer{position:fixed;inset:0;background:#000e;z-index:3;display:flex;align-items:center;justify-content:center}
+#viewer[hidden]{display:none}#big{max-width:100%;max-height:100%}
 </style>
 <div id="join"><h1>Maggie &amp; Joel</h1><input id="code" type="password" placeholder="Our secret code"><button id="go">Kiss me 💋</button><div id="err"></div></div>
 <header><div id="names">Maggie &amp; Joel</div><div id="status"></div></header>
@@ -32,52 +36,10 @@ nav button.on{background:#d6336c}nav button.new{background:#ff8fab;color:#3b0a2a
 <footer><button id="beat">💓 Tap your heartbeat</button><p id="count"></p></footer></section>
 <section id="buzz" hidden><button data-b="miss">🥺 Miss you</button><button data-b="night">🌙 Goodnight</button><button data-b="call">📞 Call me</button><p id="got"></p></section>
 <section id="draw" hidden><canvas id="canvas"></canvas><button id="wipe">Clear for both</button></section>
-<section id="us" hidden><div id="days"></div><label>Together since <input type="date" id="since"></label><div id="left"></div><label>Next time <input type="date" id="next"></label></section>
+<section id="us" hidden><label class="send">📷 Send a photo<input type="file" id="file" accept="image/*" hidden></label><div id="note"></div><div id="album"></div><div id="days"></div><label>Together since <input type="date" id="since"></label><div id="left"></div><label>Next time <input type="date" id="next"></label></section>
+<div id="viewer" hidden><img id="big"></div>
 <nav><button data-t="kiss" class="on">💋 Kiss</button><button data-t="buzz">📳 Buzz</button><button data-t="draw">✏️ Draw</button><button data-t="us">💞 Us</button></nav>
-<script src="peerjs.min.js">
-const BUZZ = { miss: ['🥺 Miss you', [400, 200, 400]], night: ['🌙 Goodnight', [800, 400, 200]], call: ['📞 Call me', [100, 100, 100, 100, 100, 100, 600]] };
-let dates = { at: 0 }, lines = [], last = null;
-try { dates = JSON.parse(store('dates')) || dates; } catch {}
-const cv = $('canvas'), g = cv.getContext('2d');
-function stroke([a, b]) {
-  g.lineWidth = 6; g.lineCap = 'round'; g.strokeStyle = '#d6336c';
-  g.beginPath(); g.moveTo(a.x * cv.width, a.y * cv.height); g.lineTo(b.x * cv.width, b.y * cv.height); g.stroke();
-}
-function repaint() { cv.width = cv.clientWidth; cv.height = cv.clientHeight; lines.forEach(stroke); }
-const at = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
-cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); last = at(e); };
-cv.onpointermove = e => { if (!last) return; const l = [last, last = at(e)]; lines.push(l); stroke(l); send({ type: 'line', l }); };
-cv.onpointerup = cv.onpointercancel = () => last = null;
-$('wipe').onclick = () => { lines = []; repaint(); send({ type: 'wipe' }); };
-const day = s => Math.round((new Date(s) - new Date(new Date().toLocaleDateString('en-CA'))) / 864e5);
-function showDates() {
-  $('since').value = dates.since || ''; $('next').value = dates.next || '';
-  $('days').textContent = dates.since ? -day(dates.since) + ' days together' : '';
-  $('left').textContent = !dates.next ? '' : day(dates.next) > 0 ? day(dates.next) + ' days until I see you' : day(dates.next) === 0 ? 'Today! 💞' : '';
-}
-for (const k of ['since', 'next']) $(k).onchange = () => { dates = { ...dates, [k]: $(k).value, at: Date.now() }; store('dates', JSON.stringify(dates)); showDates(); send({ type: 'ping', total, dates }); };
-const tab = name => document.querySelector(`[data-t=${name}]`);
-function show(name) {
-  for (const b of document.querySelectorAll('nav button')) { const on = b.dataset.t === name; $(b.dataset.t).hidden = !on; b.classList.toggle('on', on); }
-  tab(name).classList.remove('new');
-  if (name !== 'kiss' && finger !== null) { finger = mine = null; send({ type: 'touch', p: null }); draw(); }
-  if (name === 'draw') repaint();
-  if (name === 'us') showDates();
-}
-const ping = name => { if ($(name).hidden) tab(name).classList.add('new'); };
-function extra(m) {
-  if (m.type === 'kiss' || m.type === 'beat') ping('kiss');
-  if (m.type === 'buzz' && BUZZ[m.b]) { vibe(BUZZ[m.b][1]); $('got').textContent = 'They sent: ' + BUZZ[m.b][0]; ping('buzz'); }
-  if (m.type === 'line') { lines.push(m.l); if (!$('draw').hidden) stroke(m.l); else ping('draw'); }
-  if (m.type === 'wipe') { lines = []; if (!$('draw').hidden) repaint(); }
-  if (m.type === 'ping' && m.dates?.at > dates.at) { dates = m.dates; store('dates', JSON.stringify(dates)); showDates(); }
-}
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.t));
-document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => {
-  $('got').textContent = conn?.open ? 'Sent ' + BUZZ[b.dataset.b][0] : 'Not connected yet';
-  send({ type: 'buzz', b: b.dataset.b });
-});
-</script>
+<script src="peerjs.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const store = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch {} };
@@ -152,4 +114,75 @@ $('go').onclick = () => { if ($('code').value.replace(/[^a-z0-9]/gi, '').length 
 document.onvisibilitychange = () => {
   if (document.hidden) { send({ type: 'touch', p: null }); finger = mine = null; draw(); }
 };
+
+const BUZZ = { miss: ['🥺 Miss you', [400, 200, 400]], night: ['🌙 Goodnight', [800, 400, 200]], call: ['📞 Call me', [100, 100, 100, 100, 100, 100, 600]] };
+let dates = { at: 0 }, lines = [], last = null;
+try { dates = JSON.parse(store('dates')) || dates; } catch {}
+const cv = $('canvas'), g = cv.getContext('2d');
+function stroke([a, b]) {
+  g.lineWidth = 6; g.lineCap = 'round'; g.strokeStyle = '#d6336c';
+  g.beginPath(); g.moveTo(a.x * cv.width, a.y * cv.height); g.lineTo(b.x * cv.width, b.y * cv.height); g.stroke();
+}
+function repaint() { cv.width = cv.clientWidth; cv.height = cv.clientHeight; lines.forEach(stroke); }
+const at = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
+cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); last = at(e); };
+cv.onpointermove = e => { if (!last) return; const l = [last, last = at(e)]; lines.push(l); stroke(l); send({ type: 'line', l }); };
+cv.onpointerup = cv.onpointercancel = () => last = null;
+$('wipe').onclick = () => { lines = []; repaint(); send({ type: 'wipe' }); };
+const day = s => Math.round((new Date(s) - new Date(new Date().toLocaleDateString('en-CA'))) / 864e5);
+function showDates() {
+  $('since').value = dates.since || ''; $('next').value = dates.next || '';
+  $('days').textContent = dates.since ? -day(dates.since) + ' days together' : '';
+  $('left').textContent = !dates.next ? '' : day(dates.next) > 0 ? day(dates.next) + ' days until I see you' : day(dates.next) === 0 ? 'Today! 💞' : '';
+}
+for (const k of ['since', 'next']) $(k).onchange = () => { dates = { ...dates, [k]: $(k).value, at: Date.now() }; store('dates', JSON.stringify(dates)); showDates(); send({ type: 'ping', total, dates }); };
+const tab = name => document.querySelector(`[data-t=${name}]`);
+function show(name) {
+  for (const b of document.querySelectorAll('nav button')) { const on = b.dataset.t === name; $(b.dataset.t).hidden = !on; b.classList.toggle('on', on); }
+  tab(name).classList.remove('new');
+  if (name !== 'kiss' && finger !== null) { finger = mine = null; send({ type: 'touch', p: null }); draw(); }
+  if (name === 'draw') repaint();
+  if (name === 'us') showDates();
+}
+const ping = name => { if ($(name).hidden) tab(name).classList.add('new'); };
+function extra(m) {
+  if (m.type === 'kiss' || m.type === 'beat') ping('kiss');
+  if (m.type === 'buzz' && BUZZ[m.b]) { vibe(BUZZ[m.b][1]); $('got').textContent = 'They sent: ' + BUZZ[m.b][0]; ping('buzz'); }
+  if (m.type === 'line') { lines.push(m.l); if (!$('draw').hidden) stroke(m.l); else ping('draw'); }
+  if (m.type === 'photo' && m.src.startsWith('data:image/jpeg')) { keep(m.src); view(m.src); vibe([200, 100, 200]); }
+  if (m.type === 'wipe') { lines = []; if (!$('draw').hidden) repaint(); }
+  if (m.type === 'ping' && m.dates?.at > dates.at) { dates = m.dates; store('dates', JSON.stringify(dates)); showDates(); }
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.t));
+document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => {
+  $('got').textContent = conn?.open ? 'Sent ' + BUZZ[b.dataset.b][0] : 'Not connected yet';
+  send({ type: 'buzz', b: b.dataset.b });
+});
+
+let album = [];
+try { album = JSON.parse(store('album')) || []; } catch {}
+function gallery() {
+  $('album').replaceChildren(...['us.jpg', ...album].map(src => { const i = new Image(); i.src = src; i.onclick = () => view(src); return i; }));
+}
+function view(src) { $('big').src = src; $('viewer').hidden = false; }
+function keep(src) {
+  album.unshift(src); album = album.slice(0, 30);
+  try { localStorage.setItem('album', JSON.stringify(album)); } catch { $('note').textContent = 'Album is full, older photos may not be saved.'; }
+  gallery();
+}
+$('viewer').onclick = () => $('viewer').hidden = true;
+$('file').onchange = () => {
+  const f = $('file').files[0]; if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    const k = Math.min(1, 800 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const src = c.toDataURL('image/jpeg', .7);
+    keep(src); send({ type: 'photo', src });
+    $('note').textContent = conn?.open ? 'Sent and saved 💞' : 'Saved here only. Not connected.';
+    URL.revokeObjectURL(img.src); $('file').value = '';
+  };
+  img.src = URL.createObjectURL(f);
+};
+gallery();
 </script>
